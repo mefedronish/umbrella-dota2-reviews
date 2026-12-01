@@ -53,6 +53,24 @@ reviewForm.onsubmit = async (e) => {
   e.preventDefault();
   formMessage.className = "message hidden";
 
+  // Простая проверка полей на стороне браузера
+  if (!authorInput.value.trim()) {
+    showMessage(formMessage, "Укажите никнейм или ФИО.", true);
+    return;
+  }
+  if (!categoryInput.value) {
+    showMessage(formMessage, "Выберите категорию из списка.", true);
+    return;
+  }
+  if (!/^[1-5]$/.test(ratingInput.value.trim())) {
+    showMessage(formMessage, "Оценка должна быть целым числом от 1 до 5.", true);
+    return;
+  }
+  if (commentInput.value.trim().length < 5) {
+    showMessage(formMessage, "Напишите текст отзыва (минимум 5 символов).", true);
+    return;
+  }
+
   const payload = {
     author: authorInput.value,
     date: dateInput.value,

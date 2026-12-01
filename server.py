@@ -1,5 +1,6 @@
 """Локальный веб-сервер для сбора и анализа отзывов Umbrella Dota 2."""
 
+from datetime import datetime
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -9,12 +10,53 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / "reviews.json"
 WEB_DIR = BASE_DIR / "web"
 
+ADMIN_PASSWORD = "admin123"
+ADMIN_TOKEN = "umbrella-admin-token"
+
 CATEGORIES = [
     "Стабильность и FPS",
     "Работа скриптов на героев",
     "Удобство меню и настроек",
     "Поддержка и обновления",
 ]
+
+
+def validate_review(data):
+    """Проверить поля отзыва. Возвращает (очищенный_словарь, текст_ошибки)."""
+    author = str(data.get("author", "")).strip()
+    date_str = str(data.get("date", "")).strip()
+    category = str(data.get("category", "")).strip()
+    rating_raw = str(data.get("rating", "")).strip()
+    comment = str(data.get("comment", "")).strip()
+
+    if not author:
+        return None, "Укажите никнейм или ФИО."
+    if not date_str:
+        return None, "Укажите дату."
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        return None, "Некорректная или несуществующая дата (нужен формат ГГГГ-ММ-ДД)."
+
+    if category not in CATEGORIES:
+        return None, "Выберите категорию из списка."
+
+    if not rating_raw.isdigit():
+        return None, "Оценка должна быть целым числом от 1 до 5 (без букв)."
+    rating = int(rating_raw)
+    if rating < 1 or rating > 5:
+        return None, "Оценка должна быть от 1 до 5."
+
+    if len(comment) < 5:
+        return None, "Напишите текст отзыва (минимум 5 символов)."
+
+    return {
+        "author": author,
+        "date": date_str,
+        "category": category,
+        "rating": rating,
+        "comment": comment,
+    }, None
 
 
 def load_reviews(path=DATA_FILE):
@@ -58,6 +100,10 @@ class ReviewHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
 
         if parsed.path == "/api/admin":
+            if self.headers.get("X-Admin-Token") != ADMIN_TOKEN:
+                self.send_json(401, {"error": "Доступ запрещен. Войдите как администратор."})
+                return
+
             query = parse_qs(parsed.query)
             cat_filter = query.get("category", [""])[0]
             rating_filter = query.get("rating", [""])[0]
@@ -128,23 +174,25 @@ class ReviewHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/reviews":
             data = self.read_json()
+            cleaned, error = validate_review(data)
+            if error:
+                self.send_json(400, {"error": error})
+                return
+
             reviews = load_reviews(self.data_file)
             new_id = max((r["id"] for r in reviews), default=0) + 1
-            record = {
-                "id": new_id,
-                "author": str(data.get("author", "")).strip(),
-                "date": str(data.get("date", "")).strip(),
-                "category": str(data.get("category", "")).strip(),
-                "rating": int(data.get("rating", 0)),
-                "comment": str(data.get("comment", "")).strip(),
-            }
+            record = {"id": new_id, **cleaned}
             reviews.append(record)
             save_reviews(reviews, self.data_file)
             self.send_json(201, {"review": record})
             return
 
         if self.path == "/api/login":
-            self.send_json(200, {"token": "admin-ok"})
+            data = self.read_json()
+            if data.get("password") != ADMIN_PASSWORD:
+                self.send_json(401, {"error": "Неверный пароль администратора."})
+                return
+            self.send_json(200, {"token": ADMIN_TOKEN})
             return
 
         self.send_json(404, {"error": "Неизвестный маршрут"})
