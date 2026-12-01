@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Umbrella Dota 2 — Отзывы пользователей</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="container header-row">
+      <div>
+        <h1>Umbrella Dota 2</h1>
+        <p class="subtitle">Система сбора и анализа отзывов пользователей</p>
+      </div>
+      <div class="tabs">
+        <button type="button" id="btn-guest" class="tab-btn active">Оставить отзыв</button>
+        <button type="button" id="btn-admin" class="tab-btn">Администратор</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Режим обычного пользователя: только форма отправки отзыва -->
+    <section id="guest-section" class="card">
+      <h2>Новый отзыв</h2>
+      <p class="hint">Оцените работу платформы Umbrella в Dota 2. Чужие отзывы скрыты.</p>
+
+      <form id="review-form" novalidate>
+        <div class="form-row">
+          <div class="field">
+            <label for="author">Никнейм или ФИО</label>
+            <input type="text" id="author" placeholder="Например: Invoker_99">
+          </div>
+          <div class="field">
+            <label for="date">Дата (ГГГГ-ММ-ДД)</label>
+            <input type="text" id="date" placeholder="2026-12-01">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="category">Категория</label>
+            <select id="category">
+              <option value="">-- Выберите категорию --</option>
+              <option value="Стабильность и FPS">Стабильность и FPS</option>
+              <option value="Работа скриптов на героев">Работа скриптов на героев</option>
+              <option value="Удобство меню и настроек">Удобство меню и настроек</option>
+              <option value="Поддержка и обновления">Поддержка и обновления</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rating">Оценка (от 1 до 5)</label>
+            <input type="text" id="rating" placeholder="Введите число от 1 до 5">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="comment">Текст отзыва</label>
+          <textarea id="comment" rows="4" placeholder="Напишите, что понравилось или какие возникли проблемы..."></textarea>
+        </div>
+
+        <div id="form-message" class="message hidden"></div>
+
+        <button type="submit" class="btn-primary">Отправить отзыв</button>
+      </form>
+    </section>
+
+    <!-- Режим администратора -->
+    <section id="admin-section" class="hidden">
+      <div id="login-box" class="card login-box">
+        <h2>Вход для администратора</h2>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="admin-pass">Пароль</label>
+            <input type="password" id="admin-pass" placeholder="Введите пароль">
+          </div>
+          <div id="login-message" class="message hidden"></div>
+          <button type="submit" class="btn-primary">Войти</button>
+        </form>
+      </div>
+
+      <div id="admin-panel" class="hidden">
+        <div class="card">
+          <div class="panel-top">
+            <h2>Аналитика отзывов</h2>
+            <button type="button" id="btn-logout" class="btn-secondary">Выйти</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span>Всего отзывов</span>
+              <strong id="stat-total">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>Средняя оценка</span>
+              <strong id="stat-avg" class="gold">0.00</strong>
+            </div>
+            <div class="stat-box">
+              <span>Критические (1–2)</span>
+              <strong id="stat-crit" class="red">0</strong>
+            </div>
+          </div>
+
+          <h3>Средний балл по категориям</h3>
+          <ul id="cat-stats" class="cat-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="panel-top">
+            <h2>Список отзывов</h2>
+            <div class="filters">
+              <select id="filter-category">
+                <option value="">Все категории</option>
+                <option value="Стабильность и FPS">Стабильность и FPS</option>
+                <option value="Работа скриптов на героев">Работа скриптов на героев</option>
+                <option value="Удобство меню и настроек">Удобство меню и настроек</option>
+                <option value="Поддержка и обновления">Поддержка и обновления</option>
+              </select>
+              <select id="filter-rating">
+                <option value="">Все оценки</option>
+                <option value="5">5</option>
+                <option value="4">4</option>
+                <option value="3">3</option>
+                <option value="2">2</option>
+                <option value="1">1</option>
+              </select>
+              <label class="check">
+                <input type="checkbox" id="filter-critical">
+                Только критические (1–2)
+              </label>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Дата</th>
+                <th>Автор</th>
+                <th>Категория</th>
+                <th>Оценка</th>
+                <th>Отзыв</th>
+              </tr>
+            </thead>
+            <tbody id="reviews-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/script.js"></script>
+</body>
+</html>
