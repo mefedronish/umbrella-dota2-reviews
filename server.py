@@ -6,6 +6,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from analytics import calc_average, calc_category_averages, filter_reviews, get_critical_reviews
+
 BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / "reviews.json"
 WEB_DIR = BASE_DIR / "web"
@@ -110,42 +112,20 @@ class ReviewHandler(BaseHTTPRequestHandler):
             only_crit = query.get("critical", [""])[0] == "1"
 
             reviews = load_reviews(self.data_file)
-
-            # Подсчет общего среднего балла и критических отзывов
-            total_sum = 0
-            critical_count = 0
-            for r in reviews:
-                total_sum += int(r["rating"])
-                if int(r["rating"]) <= 2:
-                    critical_count += 1
-            avg = round(total_sum / len(reviews), 2) if len(reviews) > 0 else 0.0
-
-            # Подсчет среднего балла по каждой категории
-            cat_stats = {}
-            for cat in CATEGORIES:
-                s = 0
-                c = 0
-                for r in reviews:
-                    if r["category"] == cat:
-                        s += int(r["rating"])
-                        c += 1
-                cat_stats[cat] = {"count": c, "average": round(s / c, 2) if c > 0 else 0.0}
-
-            # Фильтрация отзывов
-            filtered = []
-            for r in reviews:
-                if cat_filter and r["category"] != cat_filter:
-                    continue
-                if rating_filter and int(r["rating"]) != int(rating_filter):
-                    continue
-                if only_crit and int(r["rating"]) > 2:
-                    continue
-                filtered.append(r)
+            avg = calc_average(reviews)
+            critical = get_critical_reviews(reviews)
+            cat_stats = calc_category_averages(reviews, CATEGORIES)
+            filtered = filter_reviews(
+                reviews,
+                category=cat_filter,
+                rating=rating_filter,
+                only_critical=only_crit,
+            )
 
             self.send_json(200, {
                 "total": len(reviews),
                 "average": avg,
-                "critical_count": critical_count,
+                "critical_count": len(critical),
                 "categories": cat_stats,
                 "reviews": filtered,
             })
