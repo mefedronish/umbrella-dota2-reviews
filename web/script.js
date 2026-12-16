@@ -25,7 +25,6 @@ const reviewsBody = document.getElementById("reviews-body");
 
 let adminToken = "";
 
-// Подставляем сегодняшнюю дату в поле по умолчанию
 function setToday() {
   dateInput.value = new Date().toISOString().slice(0, 10);
 }
@@ -53,7 +52,6 @@ reviewForm.onsubmit = async (e) => {
   e.preventDefault();
   formMessage.className = "message hidden";
 
-  // Простая проверка полей на стороне браузера
   if (!authorInput.value.trim()) {
     showMessage(formMessage, "Укажите никнейм или ФИО.", true);
     return;
@@ -62,7 +60,7 @@ reviewForm.onsubmit = async (e) => {
     showMessage(formMessage, "Выберите категорию из списка.", true);
     return;
   }
-  if (!/^[1-5]$/.test(ratingInput.value.trim())) {
+  if (!["1", "2", "3", "4", "5"].includes(ratingInput.value.trim())) {
     showMessage(formMessage, "Оценка должна быть целым числом от 1 до 5.", true);
     return;
   }

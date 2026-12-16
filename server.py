@@ -1,15 +1,13 @@
-"""Локальный веб-сервер для сбора и анализа отзывов Umbrella Dota 2."""
-
 from datetime import datetime
-import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from analytics import calc_average, calc_category_averages, filter_reviews, get_critical_reviews
+from db import DB_FILE, add_review, get_reviews, init_db
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_FILE = BASE_DIR / "reviews.json"
 WEB_DIR = BASE_DIR / "web"
 
 ADMIN_PASSWORD = "admin123"
@@ -24,7 +22,6 @@ CATEGORIES = [
 
 
 def validate_review(data):
-    """Проверить поля отзыва. Возвращает (очищенный_словарь, текст_ошибки)."""
     author = str(data.get("author", "")).strip()
     date_str = str(data.get("date", "")).strip()
     category = str(data.get("category", "")).strip()
@@ -61,26 +58,8 @@ def validate_review(data):
     }, None
 
 
-def load_reviews(path=DATA_FILE):
-    """Загрузить список отзывов из JSON-файла."""
-    if not Path(path).exists():
-        return []
-    text = Path(path).read_text(encoding="utf-8").strip()
-    if not text:
-        return []
-    return json.loads(text)
-
-
-def save_reviews(reviews, path=DATA_FILE):
-    """Сохранить список отзывов в JSON-файл."""
-    Path(path).write_text(
-        json.dumps(reviews, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-
 class ReviewHandler(BaseHTTPRequestHandler):
-    data_file = DATA_FILE
+    db_file = DB_FILE
 
     def log_message(self, format, *args):
         pass
@@ -95,8 +74,10 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get("Content-Length", "0"))
+        if length == 0:
+            return {}
         raw = self.rfile.read(length).decode("utf-8")
-        return json.loads(raw) if raw else {}
+        return json.loads(raw)
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -111,7 +92,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
             rating_filter = query.get("rating", [""])[0]
             only_crit = query.get("critical", [""])[0] == "1"
 
-            reviews = load_reviews(self.data_file)
+            reviews = get_reviews(self.db_file)
             avg = calc_average(reviews)
             critical = get_critical_reviews(reviews)
             cat_stats = calc_category_averages(reviews, CATEGORIES)
@@ -131,7 +112,6 @@ class ReviewHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # Отдача статических файлов из папки web/
         rel = "index.html" if parsed.path in ("", "/") else parsed.path.lstrip("/")
         file_path = WEB_DIR / rel
         if not file_path.is_file():
@@ -159,11 +139,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": error})
                 return
 
-            reviews = load_reviews(self.data_file)
-            new_id = max((r["id"] for r in reviews), default=0) + 1
-            record = {"id": new_id, **cleaned}
-            reviews.append(record)
-            save_reviews(reviews, self.data_file)
+            record = add_review(cleaned, self.db_file)
             self.send_json(201, {"review": record})
             return
 
@@ -179,6 +155,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    init_db()
     server = HTTPServer(("127.0.0.1", 8000), ReviewHandler)
     print("Сервер запущен: http://127.0.0.1:8000")
     try:
